@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes, viewport-fit=cover">
-    <title>WUB EEE | Real-Time Sync | Admin CRUD → Student Panel Auto Update</title>
+    <title>WUB EEE | Full CRUD Working | Admin Delete/Edit/Add → Student Auto Sync</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <style>
@@ -83,13 +83,21 @@
             .admin-form input, .admin-form select { width: calc(50% - 10px); }
         }
         .sync-badge { background: #10b98120; color: #10b981; padding: 2px 8px; border-radius: 20px; font-size: 0.6rem; margin-left: 8px; }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 10001; display: flex; align-items: center; justify-content: center; }
+        .edit-modal { background: white; border-radius: 24px; padding: 20px; width: 90%; max-width: 500px; max-height: 85vh; overflow-y: auto; }
+        .edit-modal h3 { color: #1f6392; margin-bottom: 15px; }
+        .edit-modal input, .edit-modal select { width: 100%; padding: 10px 14px; margin: 8px 0; border-radius: 30px; border: 1px solid #cbd5e1; font-size: 0.9rem; }
+        .edit-modal button { padding: 10px 20px; margin: 8px 5px; border-radius: 30px; border: none; cursor: pointer; }
+        .modal-save { background: #10b981; color: white; }
+        .modal-cancel { background: #64748b; color: white; }
     </style>
 </head>
 <body>
 <div class="container">
     <div class="header">
         <h1><i class="fas fa-microchip"></i> WUB - EEE</h1>
-        <p>Complete Routine 85A-96A | Real-Time Sync: Admin Changes → Student Panel Auto Update</p>
+        <p>Complete Routine 85A-96A | Delete/Edit/Add Working | Admin → Student Auto Sync</p>
     </div>
     <div class="mode-selector">
         <button class="mode-btn active" data-mode="student"><i class="fas fa-user-graduate"></i> Student</button>
@@ -130,7 +138,7 @@
         </div>
     </div>
 
-    <!-- Admin Panel with Real-Time Sync -->
+    <!-- Admin Panel -->
     <div id="adminPanel" class="panel">
         <div id="adminLoginCard" class="admin-login">
             <i class="fas fa-user-shield" style="font-size: 1.8rem;"></i>
@@ -141,11 +149,11 @@
         </div>
         <div id="adminDashboard" style="display:none;">
             <div class="admin-dashboard">
-                <div class="admin-header"><h2><i class="fas fa-user-shield"></i> Admin Panel</h2><button id="adminLogoutBtn" class="btn" style="padding:8px 16px;">Logout</button></div>
+                <div class="admin-header"><h2><i class="fas fa-user-shield"></i> Admin Panel - Delete/Edit/Add Working</h2><button id="adminLogoutBtn" class="btn" style="padding:8px 16px;">Logout</button></div>
                 <div class="stats"><div class="stat-card"><i class="fas fa-chalkboard"></i><h3 id="totalClasses">0</h3><p>Total Classes</p></div></div>
                 
                 <div class="admin-form">
-                    <h4><i class="fas fa-plus-circle"></i> Add New Class (Auto Sync to Student Panel)</h4>
+                    <h4><i class="fas fa-plus-circle"></i> Add New Class</h4>
                     <div style="display: flex; flex-wrap: wrap; gap: 6px;">
                         <input type="text" id="newBatch" placeholder="Batch (85A-96A)" style="width:85px;">
                         <select id="newDay"><option>MON</option><option>TUE</option><option>WED</option><option>THU</option><option>SAT</option></select>
@@ -157,15 +165,15 @@
                         <select id="newType"><option>Theory</option><option>Lab</option></select>
                         <input type="number" id="newCredit" placeholder="Cr" step="1" style="width:55px;">
                         <input type="text" id="newDuration" placeholder="Dur" value="100 min" style="width:80px;">
-                        <button id="addClassBtn" style="background:#10b981; padding:8px 16px;">➕ Add & Sync</button>
+                        <button id="addClassBtn" style="background:#10b981; padding:8px 16px;">➕ Add</button>
                     </div>
                 </div>
 
                 <div class="form-card">
-                    <h3 style="font-size:0.9rem;">📋 All Classes (Edit/Delete → Auto Updates Student View)</h3>
+                    <h3 style="font-size:0.9rem;">📋 All Classes (Click DELETE to remove - instantly syncs to student panel)</h3>
                     <div class="scrollable-table">
                         <table class="data-table">
-                            <thead><tr><th>Batch</th><th>Day</th><th>Time</th><th>Code</th><th>Course</th><th>Teacher</th><th>Room</th><th>Type</th><th>Cr</th><th>Actions</th></tr></thead>
+                            <thead><tr><th>Batch</th><th>Day</th><th>Time</th><th>Code</th><th>Course</th><th>Teacher</th><th>Room</th><th>Type</th><th>Cr</th><th>Dur</th><th>Actions</th></tr></thead>
                             <tbody id="adminTableBody"></tbody>
                         </table>
                     </div>
@@ -177,7 +185,7 @@
 </div>
 
 <script>
-    // ===================== COMPLETE MASTER DATA (85A-96A) - FULLY PRESERVED ==================
+    // ===================== COMPLETE MASTER DATA (85A-96A) ==================
     const originalMasterData = [
         {batch:"85A", day:"MON", time:"12:00pm-12:50pm", code:"EEE07144263", title:"Microwave Engineering", teacher:"Debprosad Das", room:"504", type:"Theory", credit:3, duration:"50 min"},
         {batch:"85A", day:"MON", time:"12:50pm-03:10pm", code:"EEE07144264", title:"Microwave Lab", teacher:"Debprosad Das", room:"B15", type:"Lab", credit:1, duration:"100 min"},
@@ -293,24 +301,36 @@
         {batch:"96A", day:"THU", time:"12:00pm-01:40pm", code:"BAN", title:"Bengali Language", teacher:"Sadia Sultana", room:"507", type:"Theory", credit:2, duration:"100 min"}
     ];
     
-    let classData = JSON.parse(localStorage.getItem('wub_eee_master_sync'));
-    if(!classData || classData.length === 0) { classData = JSON.parse(JSON.stringify(originalMasterData)); localStorage.setItem('wub_eee_master_sync', JSON.stringify(classData)); }
+    // Initialize data from localStorage or use master data
+    let classData = [];
+    function loadData() {
+        let stored = localStorage.getItem('wub_eee_crud_fixed');
+        if(stored && stored !== 'undefined') {
+            try {
+                classData = JSON.parse(stored);
+                if(!classData || classData.length === 0) classData = JSON.parse(JSON.stringify(originalMasterData));
+            } catch(e) { classData = JSON.parse(JSON.stringify(originalMasterData)); }
+        } else {
+            classData = JSON.parse(JSON.stringify(originalMasterData));
+        }
+    }
+    loadData();
+    
+    function saveData() {
+        localStorage.setItem('wub_eee_crud_fixed', JSON.stringify(classData));
+    }
     
     // Notification System
     let activeTimers = [];
     function clearAllTimers() { activeTimers.forEach(t => clearTimeout(t)); activeTimers = []; }
-    
     function showPopupAlert(classItem) {
         const popup = document.createElement('div');
         popup.className = 'popup-alert';
         popup.innerHTML = `<i class="fas fa-bell"></i> <strong>📚 Class Reminder!</strong><br>${classItem.title} (${classItem.code})<br>⏰ ${classItem.time} | 🏫 ${classItem.room}<br>👨‍🏫 ${classItem.teacher}`;
         document.body.appendChild(popup);
         setTimeout(() => popup.remove(), 10000);
-        if (Notification.permission === "granted") {
-            new Notification(`🔔 ${classItem.title} starts in 15 min`, { body: `${classItem.time} | Room: ${classItem.room}` });
-        }
+        if (Notification.permission === "granted") new Notification(`🔔 ${classItem.title} starts in 15 min`, { body: `${classItem.time} | Room: ${classItem.room}` });
     }
-    
     function scheduleClassNotification(classItem) {
         try {
             let timeStr = classItem.time.split('-')[0].trim();
@@ -334,37 +354,29 @@
             }
         } catch(e) {}
     }
-    
     function scheduleAllNotifications(batch) { clearAllTimers(); classData.filter(c=>c.batch===batch).forEach(c=>scheduleClassNotification(c)); }
     function requestNotificationPermission() {
         if (Notification.permission === "granted") showToast("✅ Notifications active!");
         else if (Notification.permission !== "denied") Notification.requestPermission().then(perm => { if(perm==="granted") showToast("🔔 Enabled!"); });
         else showToast("⚠️ Allow in browser settings.");
     }
-    
     function showToast(msg) { let t=document.createElement('div'); t.className='toast'; t.innerHTML=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),3000); }
     
-    // ========== AUTO SYNC FUNCTION: Updates Student Panel whenever data changes ==========
-    function refreshStudentPanelIfNeeded() {
+    // Refresh Student Panel (called after any data change)
+    function refreshStudentPanel() {
         let studentDashboard = document.getElementById('studentDashboard');
         if (studentDashboard && studentDashboard.style.display === 'block') {
             let currentBatch = document.getElementById('studentBatchDisplay').innerText;
             if (currentBatch && currentBatch !== '--') {
-                refreshStudentView(currentBatch);
-                showToast("🔄 Student panel updated with latest changes");
+                updateStudentView(currentBatch);
             }
         }
     }
     
-    // Save and sync everything - THIS IS THE KEY FUNCTION THAT UPDATES STUDENT PANEL
-    function saveAndFullSync() {
-        localStorage.setItem('wub_eee_master_sync', JSON.stringify(classData));
-        updateAdminTable();
-        refreshStudentPanelIfNeeded();
-    }
-    
+    // Update Admin Table
     function updateAdminTable() {
-        let tbody = document.getElementById('adminTableBody'); if(!tbody) return;
+        let tbody = document.getElementById('adminTableBody');
+        if(!tbody) return;
         tbody.innerHTML = '';
         classData.forEach((c, idx) => {
             let row = tbody.insertRow();
@@ -373,27 +385,102 @@
             row.insertCell(2).innerText = c.time;
             row.insertCell(3).innerText = c.code;
             row.insertCell(4).innerText = c.title.length>12?c.title.substring(0,12)+'..':c.title;
-            row.insertCell(5).innerText = c.teacher.length>10?c.teacher.substring(0,10):c.teacher;
+            row.insertCell(5).innerText = c.teacher.length>10?c.teacher.substring(0,10)+'..':c.teacher;
             row.insertCell(6).innerText = c.room;
             row.insertCell(7).innerText = c.type;
             row.insertCell(8).innerText = c.credit;
-            let actionCell = row.insertCell(9);
-            let editBtn = document.createElement('button'); editBtn.innerText = '✏️'; editBtn.className = 'edit-btn';
-            let delBtn = document.createElement('button'); delBtn.innerText = '🗑️'; delBtn.className = 'delete-btn';
-            editBtn.onclick = () => {
-                let newTime = prompt("Edit Time (e.g., 09:30am-11:10am):", c.time);
-                if(newTime && newTime.trim()){ c.time = newTime.trim(); saveAndFullSync(); showToast('✅ Updated & synced to student panel'); }
+            row.insertCell(9).innerText = c.duration;
+            let actionCell = row.insertCell(10);
+            let editBtn = document.createElement('button'); 
+            editBtn.innerText = '✏️ Edit'; 
+            editBtn.className = 'edit-btn';
+            let delBtn = document.createElement('button'); 
+            delBtn.innerText = '🗑️ Delete'; 
+            delBtn.className = 'delete-btn';
+            
+            // Delete handler
+            delBtn.onclick = function() {
+                if(confirm('Delete this class? Student panel will update instantly.')) {
+                    classData.splice(idx, 1);
+                    saveData();
+                    updateAdminTable();
+                    refreshStudentPanel();
+                    showToast('🗑️ Class deleted & synced to student panel');
+                }
             };
-            delBtn.onclick = () => { if(confirm('Delete this class? Student panel will update instantly.')){ classData.splice(idx,1); saveAndFullSync(); showToast('🗑️ Deleted & synced'); } };
-            actionCell.appendChild(editBtn); actionCell.appendChild(delBtn);
+            
+            // Edit handler - full edit modal
+            editBtn.onclick = function() {
+                openEditModal(idx);
+            };
+            
+            actionCell.appendChild(editBtn);
+            actionCell.appendChild(delBtn);
         });
         document.getElementById('totalClasses').innerHTML = classData.length;
     }
     
+    // Full Edit Modal
+    function openEditModal(index) {
+        let c = classData[index];
+        let modalDiv = document.createElement('div');
+        modalDiv.className = 'modal-overlay';
+        modalDiv.innerHTML = `
+            <div class="edit-modal">
+                <h3>✏️ Edit Class - All Fields</h3>
+                <label>Batch:</label><input type="text" id="editBatch" value="${c.batch}" placeholder="85A">
+                <label>Day:</label><select id="editDay"><option ${c.day==='MON'?'selected':''}>MON</option><option ${c.day==='TUE'?'selected':''}>TUE</option><option ${c.day==='WED'?'selected':''}>WED</option><option ${c.day==='THU'?'selected':''}>THU</option><option ${c.day==='SAT'?'selected':''}>SAT</option></select>
+                <label>Time:</label><input type="text" id="editTime" value="${c.time}" placeholder="09:30am-11:10am">
+                <label>Course Code:</label><input type="text" id="editCode" value="${c.code}">
+                <label>Course Title:</label><input type="text" id="editTitle" value="${c.title}">
+                <label>Teacher:</label><input type="text" id="editTeacher" value="${c.teacher}">
+                <label>Room:</label><input type="text" id="editRoom" value="${c.room}">
+                <label>Type:</label><select id="editType"><option ${c.type==='Theory'?'selected':''}>Theory</option><option ${c.type==='Lab'?'selected':''}>Lab</option></select>
+                <label>Credit:</label><input type="number" id="editCredit" value="${c.credit}" step="1">
+                <label>Duration:</label><input type="text" id="editDuration" value="${c.duration}" placeholder="100 min">
+                <div style="text-align:center; margin-top:15px;">
+                    <button class="modal-save" id="modalSaveBtn">💾 Save Changes</button>
+                    <button class="modal-cancel" id="modalCancelBtn">Cancel</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modalDiv);
+        
+        document.getElementById('modalSaveBtn').onclick = () => {
+            let newBatch = document.getElementById('editBatch').value.trim().toUpperCase();
+            let newDay = document.getElementById('editDay').value;
+            let newTime = document.getElementById('editTime').value.trim();
+            let newCode = document.getElementById('editCode').value.trim();
+            let newTitle = document.getElementById('editTitle').value.trim();
+            let newTeacher = document.getElementById('editTeacher').value.trim();
+            let newRoom = document.getElementById('editRoom').value.trim();
+            let newType = document.getElementById('editType').value;
+            let newCredit = parseInt(document.getElementById('editCredit').value);
+            let newDuration = document.getElementById('editDuration').value.trim();
+            
+            if(newBatch && newTime && newCode) {
+                classData[index] = {
+                    batch: newBatch, day: newDay, time: newTime, code: newCode,
+                    title: newTitle, teacher: newTeacher, room: newRoom,
+                    type: newType, credit: newCredit, duration: newDuration || "100 min"
+                };
+                saveData();
+                updateAdminTable();
+                refreshStudentPanel();
+                showToast('✅ Class updated & synced to student panel');
+            } else {
+                showToast('❌ Batch, Time, Code are required');
+            }
+            document.body.removeChild(modalDiv);
+        };
+        document.getElementById('modalCancelBtn').onclick = () => document.body.removeChild(modalDiv);
+    }
+    
+    // Add New Class
     function addNewClass() {
         let batch = document.getElementById('newBatch').value.trim().toUpperCase();
         if(!batch) { showToast("Enter Batch (85A-96A)"); return; }
-        classData.push({ 
+        let newClass = { 
             batch: batch, 
             day: document.getElementById('newDay').value, 
             time: document.getElementById('newTime').value, 
@@ -404,48 +491,148 @@
             type: document.getElementById('newType').value, 
             credit: parseInt(document.getElementById('newCredit').value) || 3, 
             duration: document.getElementById('newDuration').value || "100 min" 
-        });
-        saveAndFullSync();
+        };
+        classData.push(newClass);
+        saveData();
+        updateAdminTable();
+        refreshStudentPanel();
         showToast('✅ Class added & synced to student panel');
-        document.getElementById('newBatch').value = ''; document.getElementById('newCode').value = ''; document.getElementById('newTitle').value = '';
+        // Clear form
+        document.getElementById('newBatch').value = '';
+        document.getElementById('newCode').value = '';
+        document.getElementById('newTitle').value = '';
+        document.getElementById('newTeacher').value = '';
+        document.getElementById('newRoom').value = '';
     }
     
-    function resetDefault() { if(confirm('Reset to original master data? Student panel will update.')){ classData = JSON.parse(JSON.stringify(originalMasterData)); saveAndFullSync(); showToast('Reset complete'); } }
-    function exportData() { let a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(classData,null,2)])); a.download=`routine.json`; a.click(); showToast('Exported'); }
+    function resetDefault() { 
+        if(confirm('Reset to original master data? Student panel will update.')) {
+            classData = JSON.parse(JSON.stringify(originalMasterData));
+            saveData();
+            updateAdminTable();
+            refreshStudentPanel();
+            showToast('Reset complete');
+        } 
+    }
     
-    // Student Functions (reads from classData directly - always up to date)
+    function exportData() { 
+        let a=document.createElement('a'); 
+        a.href=URL.createObjectURL(new Blob([JSON.stringify(classData,null,2)])); 
+        a.download=`wub_routine_${Date.now()}.json`; 
+        a.click(); 
+        showToast('Exported'); 
+    }
+    
+    // Student Functions
     function getClasses(batch,day){ return classData.filter(c=>c.batch===batch && c.day===day); }
     function getAll(batch){ return classData.filter(c=>c.batch===batch); }
     function uniqueCourses(batch){ let m=new Map(); getAll(batch).forEach(c=>{ if(!m.has(c.code)) m.set(c.code,{title:c.title,credit:c.credit,type:c.type}); }); return Array.from(m.values()); }
     function totalCred(batch){ return uniqueCourses(batch).reduce((s,c)=>s+c.credit,0); }
-    function renderSum(batch){ document.getElementById('creditSummaryList').innerHTML=uniqueCourses(batch).map(c=>`<div class="credit-item"><span>${c.title}</span><span class="credit-badge">${c.credit} Cr</span></div>`).join(''); }
+    function renderSum(batch){ 
+        document.getElementById('creditSummaryList').innerHTML = uniqueCourses(batch).map(c=>`<div class="credit-item"><span>${c.title}</span><span class="credit-badge">${c.credit} Cr</span></div>`).join(''); 
+    }
+    
     function renderView(batch,day){
         let container=document.getElementById('studentClassList');
         let classes=getClasses(batch,day);
         if(!classes.length){ container.innerHTML='<div class="no-class">📭 No class on '+day+'</div>'; return; }
         classes.sort((a,b)=>a.time.localeCompare(b.time));
         container.innerHTML=classes.map(c=>`<div class="class-item ${c.type==='Lab'?'lab':''}" data-code='${c.code}'><div class="time-badge">${c.time}<span class="duration-chip">${c.duration}</span></div><div class="details"><div class="course-code">${c.code}</div><div class="title">${c.title} (${c.credit} Cr)</div><div class="teacher"><i class="fas fa-chalkboard-user"></i> ${c.teacher}</div></div><div class="room">${c.room}</div></div>`).join('');
-        document.querySelectorAll('.class-item').forEach(el=>{ let code=el.dataset.code; let obj=classes.find(c=>c.code===code); if(obj) el.addEventListener('click',()=>addToGCal(obj)); });
+        document.querySelectorAll('.class-item').forEach(el=>{ 
+            let code=el.dataset.code; 
+            let obj=classes.find(c=>c.code===code); 
+            if(obj) el.addEventListener('click',()=>addToGCal(obj)); 
+        });
     }
+    
     function addToGCal(c){
         let s=c.time.split('-')[0].trim(), e=c.time.split('-')[1].trim();
-        let today=new Date(); let dayMap={'MON':1,'TUE':2,'WED':3,'THU':4,'SAT':6};
-        let d=new Date(today); d.setDate(today.getDate()+((dayMap[c.day]-today.getDay()+7)%7));
-        let f=t=>{ let h=parseInt(t.match(/\d+/)[0]), m=parseInt(t.match(/:(\d+)/)?.[1]||0), pm=t.toLowerCase().includes('pm')&&h!==12; if(pm) h+=12; if(t.toLowerCase().includes('am')&&h===12) h=0; return `${h.toString().padStart(2,'0')}${m.toString().padStart(2,'0')}00`; };
+        let today=new Date(); 
+        let dayMap={'MON':1,'TUE':2,'WED':3,'THU':4,'SAT':6};
+        let d=new Date(today); 
+        d.setDate(today.getDate()+((dayMap[c.day]-today.getDay()+7)%7));
+        let f=t=>{ 
+            let h=parseInt(t.match(/\d+/)[0]), m=parseInt(t.match(/:(\d+)/)?.[1]||0), 
+            pm=t.toLowerCase().includes('pm')&&h!==12; 
+            if(pm) h+=12; 
+            if(t.toLowerCase().includes('am')&&h===12) h=0; 
+            return `${h.toString().padStart(2,'0')}${m.toString().padStart(2,'0')}00`; 
+        };
         let url=`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(c.code+' - '+c.title)}&dates=${d.getFullYear()}${(d.getMonth()+1).toString().padStart(2,'0')}${d.getDate().toString().padStart(2,'0')}T${f(s)}/${d.getFullYear()}${(d.getMonth()+1).toString().padStart(2,'0')}${d.getDate().toString().padStart(2,'0')}T${f(e)}&details=${encodeURIComponent('Teacher: '+c.teacher+'\nRoom: '+c.room)}&location=${encodeURIComponent(c.room)}`;
-        window.open(url,'_blank'); showToast(`📅 ${c.title}`);
+        window.open(url,'_blank'); 
+        showToast(`📅 ${c.title}`);
     }
-    function addTodaysClasses(){ let tab=document.querySelector('#studentDayTabs .day-tab.active'); if(!tab){ showToast('Select day'); return; } let day=tab.innerText, batch=document.getElementById('studentBatchDisplay').innerText; let cls=getClasses(batch,day); if(!cls.length){ showToast('No classes'); return; } cls.forEach(c=>addToGCal(c)); showToast(`Adding ${cls.length} classes`); }
-    function refreshStudentView(batch){ renderSum(batch); let days=['MON','TUE','WED','THU','SAT']; let active=days.filter(d=>getClasses(batch,d).length>0); let tabs=document.getElementById('studentDayTabs'); tabs.innerHTML=''; active.forEach(day=>{ let tab=document.createElement('div'); tab.className='day-tab'; tab.innerText=day; if(day===active[0]) tab.classList.add('active'); tab.onclick=()=>{ document.querySelectorAll('#studentDayTabs .day-tab').forEach(t=>t.classList.remove('active')); tab.classList.add('active'); renderView(batch,day); }; tabs.appendChild(tab); }); if(active.length) renderView(batch,active[0]); scheduleAllNotifications(batch); }
-    function initStudent(batch){ document.getElementById('studentDashboard').style.display='block'; document.getElementById('studentLoginCard').style.display='none'; document.getElementById('studentBatchDisplay').innerText=batch; document.getElementById('studentCreditDisplay').innerHTML=`⭐ ${totalCred(batch)} Cr`; refreshStudentView(batch); showToast(`✅ ${batch} loaded | Admin changes will auto-sync`); }
-    function studentLogin(){ let b=document.getElementById('studentBatch').value.trim().toUpperCase(); if(!/^[8-9][0-9]A$/.test(b)){ showToast('Invalid batch (85A-96A)'); return; } initStudent(b); }
-    function studentLogout(){ document.getElementById('studentDashboard').style.display='none'; document.getElementById('studentLoginCard').style.display='block'; clearAllTimers(); }
+    
+    function addTodaysClasses(){ 
+        let tab=document.querySelector('#studentDayTabs .day-tab.active'); 
+        if(!tab){ showToast('Select day'); return; } 
+        let day=tab.innerText, batch=document.getElementById('studentBatchDisplay').innerText; 
+        let cls=getClasses(batch,day); 
+        if(!cls.length){ showToast('No classes'); return; } 
+        cls.forEach(c=>addToGCal(c)); 
+        showToast(`Adding ${cls.length} classes`); 
+    }
+    
+    function updateStudentView(batch){ 
+        renderSum(batch); 
+        let days=['MON','TUE','WED','THU','SAT']; 
+        let active=days.filter(d=>getClasses(batch,d).length>0); 
+        let tabs=document.getElementById('studentDayTabs'); 
+        tabs.innerHTML=''; 
+        active.forEach(day=>{ 
+            let tab=document.createElement('div'); 
+            tab.className='day-tab'; 
+            tab.innerText=day; 
+            if(day===active[0]) tab.classList.add('active'); 
+            tab.onclick=()=>{ 
+                document.querySelectorAll('#studentDayTabs .day-tab').forEach(t=>t.classList.remove('active')); 
+                tab.classList.add('active'); 
+                renderView(batch,day); 
+            }; 
+            tabs.appendChild(tab); 
+        }); 
+        if(active.length) renderView(batch,active[0]); 
+        scheduleAllNotifications(batch); 
+    }
+    
+    function initStudent(batch){ 
+        document.getElementById('studentDashboard').style.display='block'; 
+        document.getElementById('studentLoginCard').style.display='none'; 
+        document.getElementById('studentBatchDisplay').innerText=batch; 
+        document.getElementById('studentCreditDisplay').innerHTML=`⭐ ${totalCred(batch)} Cr`; 
+        updateStudentView(batch); 
+        showToast(`✅ ${batch} loaded | Admin changes auto-sync`); 
+    }
+    
+    function studentLogin(){ 
+        let b=document.getElementById('studentBatch').value.trim().toUpperCase(); 
+        if(!/^[8-9][0-9]A$/.test(b)){ showToast('Invalid batch (85A-96A)'); return; } 
+        initStudent(b); 
+    }
+    
+    function studentLogout(){ 
+        document.getElementById('studentDashboard').style.display='none'; 
+        document.getElementById('studentLoginCard').style.display='block'; 
+        clearAllTimers(); 
+    }
     
     // Admin Auth
     const VALID_EMAIL="sharif.uddin@eee.wub.edu.bd", VALID_PASS="Sr@123580Sr@";
-    function adminLogin(){ let e=document.getElementById('adminEmail').value.trim(), p=document.getElementById('adminPassword').value; if(e===VALID_EMAIL && p===VALID_PASS){ document.getElementById('adminLoginCard').style.display='none'; document.getElementById('adminDashboard').style.display='block'; updateAdminTable(); showToast('Admin Access - Changes auto-sync to student panel'); } else showToast('Access Denied'); }
-    function adminLogout(){ document.getElementById('adminLoginCard').style.display='block'; document.getElementById('adminDashboard').style.display='none'; }
+    function adminLogin(){ 
+        let e=document.getElementById('adminEmail').value.trim(), p=document.getElementById('adminPassword').value; 
+        if(e===VALID_EMAIL && p===VALID_PASS){ 
+            document.getElementById('adminLoginCard').style.display='none'; 
+            document.getElementById('adminDashboard').style.display='block'; 
+            updateAdminTable(); 
+            showToast('Admin Access - Delete/Edit/Add working, auto-sync to student'); 
+        } else showToast('Access Denied'); 
+    }
+    function adminLogout(){ 
+        document.getElementById('adminLoginCard').style.display='block'; 
+        document.getElementById('adminDashboard').style.display='none'; 
+    }
     
+    // Event Listeners
     document.getElementById('studentLoginBtn').onclick=studentLogin;
     document.getElementById('studentLogoutBtn').onclick=studentLogout;
     document.getElementById('adminLoginBtn').onclick=adminLogin;
@@ -454,7 +641,12 @@
     document.getElementById('resetDefaultBtn').onclick=resetDefault;
     document.getElementById('addToCalendarBtn').onclick=addTodaysClasses;
     document.getElementById('addClassBtn').onclick=addNewClass;
-    document.querySelectorAll('.mode-btn').forEach(btn=>btn.onclick=()=>{ document.getElementById('studentPanel').classList.toggle('active', btn.dataset.mode==='student'); document.getElementById('adminPanel').classList.toggle('active', btn.dataset.mode==='admin'); });
+    
+    document.querySelectorAll('.mode-btn').forEach(btn=>btn.onclick=()=>{
+        document.getElementById('studentPanel').classList.toggle('active', btn.dataset.mode==='student');
+        document.getElementById('adminPanel').classList.toggle('active', btn.dataset.mode==='admin');
+    });
+    
     updateAdminTable();
     if('Notification' in window && Notification.permission==='default') Notification.requestPermission();
 </script>
